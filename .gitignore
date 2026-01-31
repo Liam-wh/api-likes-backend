@@ -1,0 +1,5 @@
+__pycache__/
+likes_count.json
+*.pyc
+venv/
+.env
