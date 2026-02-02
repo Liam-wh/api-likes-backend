@@ -1,49 +1,38 @@
+import os
 from flask import Flask, jsonify
 from flask_cors import CORS
-import json
-import os
+from supabase import create_client, Client
 
 app = Flask(__name__)
-
 CORS(app)
 
-# Nombre del archivo donde guardaremos el conteo
-DATA_FILE = 'likes_count.json'
+# Credenciales de Supabase (las sacaremos de variables de entorno)
+SUPABASE_URL = os.environ.get('SUPABASE_URL')
+SUPABASE_KEY = os.environ.get('SUPABASE_KEY')
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
-# Función auxiliar para leer el conteo
-def read_likes():
-    if not os.path.exists(DATA_FILE):
-        with open(DATA_FILE, 'w') as f:
-            json.dump({"count": 0}, f)
-        return 0
-    with open(DATA_FILE, 'r') as f:
-        data = json.load(f)
-        return data.get("count", 0)
-
-# Función auxiliar para guardar el conteo
-def save_likes(new_count):
-    with open(DATA_FILE, 'w') as f:
-        json.dump({"count": new_count}, f)
-
-# RUTA 1: GET (Obtener el número actual de likes)
 @app.route('/api/likes', methods=['GET'])
 def get_likes():
-    count = read_likes()
+    # Consultamos el registro con ID 1
+    response = supabase.table('likes_table').select('count').eq('id', 1).execute()
+    count = response.data[0]['count'] if response.data else 0
     return jsonify({"count": count})
 
-# RUTA 2: POST (Dar un like - incrementar)
 @app.route('/api/likes', methods=['POST'])
 def add_like():
-    current_count = read_likes()
+    # Primero obtenemos el valor actual
+    response = supabase.table('likes_table').select('count').eq('id', 1).execute()
+    current_count = response.data[0]['count']
+    
+    # Incrementamos y actualizamos
     new_count = current_count + 1
-    save_likes(new_count)
+    supabase.table('likes_table').update({'count': new_count}).eq('id', 1).execute()
+    
     return jsonify({"count": new_count, "status": "success"})
 
-# Ruta de inicio simple
 @app.route('/')
 def index():
-    return "API de LiamDev funcionando!"
+    return "API de William con Supabase activa y permanente!"
 
 if __name__ == '__main__':
-    
-    app.run(debug=True, port=5000)
+    app.run()
